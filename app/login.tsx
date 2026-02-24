@@ -162,10 +162,7 @@ export default function LoginScreen() {
                     {/* Register CTA */}
                     {role === 'cliente' && (
                         <View style={styles.registerRow}>
-                            <Text style={styles.registerText}>¿No tienes cuenta? </Text>
-                            <TouchableOpacity onPress={() => router.push('/solicitud')} activeOpacity={0.7}>
-                                <Text style={styles.registerLink}>Solicita tu préstamo</Text>
-                            </TouchableOpacity>
+                            <Text style={styles.registerText}>Si necesitas una cuenta, contacta a un administrador.</Text>
                         </View>
                     )}
 

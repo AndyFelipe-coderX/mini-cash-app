@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-    View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
+    View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -31,6 +31,14 @@ export default function AdminScreen() {
     const [requests, setRequests] = useState<any[]>([]);
     const [clients, setClients] = useState<any[]>([]);
     const { contentStyle } = useResponsive();
+
+    // Estado para modal de Nuevo Usuario
+    const [showUserModal, setShowUserModal] = useState(false);
+    const [newUserForm, setNewUserForm] = useState({
+        role: 'CLIENT' as 'CLIENT' | 'ADMIN',
+        dni: '', nombres: '', apellidos: '', telefono: '', email: '', password: ''
+    });
+    const [isSubmittingUser, setIsSubmittingUser] = useState(false);
 
     const loadAdminData = async () => {
         try {
@@ -67,6 +75,27 @@ export default function AdminScreen() {
             loadAdminData(); // Refresh lists
         } catch (error: any) {
             showAlert('Error', error.response?.data?.error || 'No se pudo actualizar el préstamo');
+        }
+    };
+
+    const handleCreateUser = async () => {
+        const { role, dni, nombres, apellidos, telefono, password } = newUserForm;
+        if (!dni || !nombres || !apellidos || !telefono || !password) {
+            return showAlert('Error', 'Por favor llena todos los campos obligatorios.');
+        }
+
+        setIsSubmittingUser(true);
+        try {
+            const endpoint = role === 'CLIENT' ? '/admin/users/create-client' : '/admin/users/create-admin';
+            await api.post(endpoint, newUserForm);
+            showAlert('Éxito', `Usuario ${role === 'CLIENT' ? 'Cliente' : 'Administrador'} creado correctamente.`);
+            setShowUserModal(false);
+            setNewUserForm({ role: 'CLIENT', dni: '', nombres: '', apellidos: '', telefono: '', email: '', password: '' });
+            loadAdminData(); // Refresh clients list
+        } catch (error: any) {
+            showAlert('Error', error.response?.data?.error || 'No se pudo crear el usuario');
+        } finally {
+            setIsSubmittingUser(false);
         }
     };
 
@@ -204,7 +233,19 @@ export default function AdminScreen() {
 
                 {tab === 'clientes' && (
                     <>
-                        <Text style={styles.sectionTitle}>Todos los Clientes ({clients.length})</Text>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 12 }}>
+                            <Text style={[styles.sectionTitle, { paddingHorizontal: 0, marginBottom: 0 }]}>
+                                Todos los Clientes ({clients.length})
+                            </Text>
+                            <TouchableOpacity
+                                style={styles.addBtn}
+                                onPress={() => setShowUserModal(true)}
+                                activeOpacity={0.7}
+                            >
+                                <Ionicons name="add" size={18} color="#09090F" />
+                                <Text style={styles.addBtnText}>Nuevo</Text>
+                            </TouchableOpacity>
+                        </View>
                         {clients.map((c, i) => {
                             const activeAmount = c.loans?.filter((l: any) => l.status === 'ACTIVE').reduce((sum: number, l: any) => sum + l.amount, 0) || 0;
                             const status = c.loans?.[0]?.status || 'PENDING';
@@ -248,6 +289,115 @@ export default function AdminScreen() {
                     </>
                 )}
             </View>
+
+            {/* Modal para Nuevo Usuario */}
+            <Modal visible={showUserModal} animationType="slide" transparent={true}>
+                <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                    <View style={[styles.modalContent, { width: Platform.OS === 'web' ? 450 : '90%' }]}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Crear Nuevo Usuario</Text>
+                            <TouchableOpacity onPress={() => setShowUserModal(false)}>
+                                <Ionicons name="close" size={24} color="#FFF" />
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+                            {/* Selector de Rol */}
+                            <View style={styles.roleSelector}>
+                                <TouchableOpacity
+                                    style={[styles.roleOption, newUserForm.role === 'CLIENT' && styles.roleOptionActive]}
+                                    onPress={() => setNewUserForm({ ...newUserForm, role: 'CLIENT' })}
+                                >
+                                    <Text style={[styles.roleOptionText, newUserForm.role === 'CLIENT' && { color: '#FFF' }]}>Cliente</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.roleOption, newUserForm.role === 'ADMIN' && styles.roleOptionActive]}
+                                    onPress={() => setNewUserForm({ ...newUserForm, role: 'ADMIN' })}
+                                >
+                                    <Text style={[styles.roleOptionText, newUserForm.role === 'ADMIN' && { color: '#FFF' }]}>Administrador</Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            <Text style={styles.modalLabel}>DNI</Text>
+                            <TextInput
+                                style={styles.modalInput}
+                                placeholder="8 dígitos"
+                                placeholderTextColor="rgba(255,255,255,0.3)"
+                                keyboardType="numeric"
+                                maxLength={8}
+                                value={newUserForm.dni}
+                                onChangeText={(t) => setNewUserForm({ ...newUserForm, dni: t })}
+                            />
+
+                            <View style={{ flexDirection: 'row', gap: 10 }}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.modalLabel}>Nombres</Text>
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="Ej. Juan"
+                                        placeholderTextColor="rgba(255,255,255,0.3)"
+                                        value={newUserForm.nombres}
+                                        onChangeText={(t) => setNewUserForm({ ...newUserForm, nombres: t })}
+                                    />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.modalLabel}>Apellidos</Text>
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="Ej. Pérez"
+                                        placeholderTextColor="rgba(255,255,255,0.3)"
+                                        value={newUserForm.apellidos}
+                                        onChangeText={(t) => setNewUserForm({ ...newUserForm, apellidos: t })}
+                                    />
+                                </View>
+                            </View>
+
+                            <Text style={styles.modalLabel}>Teléfono</Text>
+                            <TextInput
+                                style={styles.modalInput}
+                                placeholder="Ej. 999888777"
+                                placeholderTextColor="rgba(255,255,255,0.3)"
+                                keyboardType="phone-pad"
+                                value={newUserForm.telefono}
+                                onChangeText={(t) => setNewUserForm({ ...newUserForm, telefono: t })}
+                            />
+
+                            <Text style={styles.modalLabel}>Email (Opcional)</Text>
+                            <TextInput
+                                style={styles.modalInput}
+                                placeholder="correo@ejemplo.com"
+                                placeholderTextColor="rgba(255,255,255,0.3)"
+                                keyboardType="email-address"
+                                autoCapitalize="none"
+                                value={newUserForm.email}
+                                onChangeText={(t) => setNewUserForm({ ...newUserForm, email: t })}
+                            />
+
+                            <Text style={styles.modalLabel}>Contraseña de acceso</Text>
+                            <TextInput
+                                style={styles.modalInput}
+                                placeholder="Mínimo 6 caracteres"
+                                placeholderTextColor="rgba(255,255,255,0.3)"
+                                secureTextEntry
+                                value={newUserForm.password}
+                                onChangeText={(t) => setNewUserForm({ ...newUserForm, password: t })}
+                            />
+
+                            <TouchableOpacity
+                                style={[styles.submitBtn, isSubmittingUser && { opacity: 0.7 }]}
+                                onPress={handleCreateUser}
+                                disabled={isSubmittingUser}
+                            >
+                                {isSubmittingUser ? (
+                                    <ActivityIndicator color="#09090F" />
+                                ) : (
+                                    <Text style={styles.submitBtnText}>Registrar Usuario</Text>
+                                )}
+                            </TouchableOpacity>
+                        </ScrollView>
+                    </View>
+                </KeyboardAvoidingView>
+            </Modal>
         </ScrollView>
     );
 }
@@ -342,4 +492,40 @@ const styles = StyleSheet.create({
         flexDirection: 'row', justifyContent: 'space-between',
         paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(155,127,212,0.08)',
     },
+    addBtn: {
+        flexDirection: 'row', alignItems: 'center', backgroundColor: '#9B7FD4',
+        paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, gap: 4
+    },
+    addBtnText: { fontSize: 13, fontWeight: '700', color: '#09090F' },
+    modalOverlay: {
+        flex: 1, backgroundColor: 'rgba(0,0,0,0.6)',
+        justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 20
+    },
+    modalContent: {
+        backgroundColor: '#1C1C32', borderRadius: 24, padding: 24,
+        maxHeight: '90%', borderWidth: 1, borderColor: 'rgba(155,127,212,0.2)'
+    },
+    modalHeader: {
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+        marginBottom: 20,
+    },
+    modalTitle: { fontSize: 18, fontWeight: '700', color: '#FFF' },
+    roleSelector: {
+        flexDirection: 'row', backgroundColor: 'rgba(155,127,212,0.06)',
+        borderRadius: 12, padding: 4, marginBottom: 20
+    },
+    roleOption: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 10 },
+    roleOptionActive: { backgroundColor: '#6B4EAE' },
+    roleOptionText: { fontSize: 14, fontWeight: '600', color: 'rgba(255,255,255,0.6)' },
+    modalLabel: { fontSize: 13, color: 'rgba(255,255,255,0.7)', marginBottom: 8, marginTop: 12 },
+    modalInput: {
+        backgroundColor: 'rgba(155,127,212,0.06)', borderRadius: 12,
+        paddingHorizontal: 16, paddingVertical: 14, color: '#FFF',
+        borderWidth: 1, borderColor: 'rgba(155,127,212,0.1)'
+    },
+    submitBtn: {
+        backgroundColor: '#FFF', borderRadius: 12, paddingVertical: 16,
+        alignItems: 'center', marginTop: 24
+    },
+    submitBtnText: { fontSize: 16, fontWeight: '700', color: '#09090F' },
 });
